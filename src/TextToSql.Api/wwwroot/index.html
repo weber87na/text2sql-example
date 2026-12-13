@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text-to-SQL Demo（.NET 10）</title>
+<style>
+  body { font-family: system-ui, "Microsoft JhengHei", sans-serif; margin: 2rem auto; max-width: 960px; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; }
+  .row { display: flex; gap: .5rem; }
+  input[type="text"] { flex: 1; padding: .6rem; font-size: 1rem; }
+  button { padding: .6rem 1.2rem; font-size: 1rem; cursor: pointer; }
+  button:disabled { cursor: wait; opacity: .6; }
+  pre { background: #f4f4f4; padding: 1rem; overflow-x: auto; white-space: pre-wrap; }
+  table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+  th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; font-size: .9rem; }
+  th { background: #eee; }
+  .error { color: #b00020; }
+  .hint { color: #666; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Text-to-SQL Demo（.NET 10）</h1>
+<p class="hint">用自然語言問資料庫，例如：「工程部門有幾位在職員工？」「薪水最高的前五位員工是誰？」</p>
+<div class="row">
+  <input type="text" id="question" placeholder="輸入你的問題…" autofocus>
+  <button id="run" onclick="runQuery()">查詢</button>
+</div>
+<div id="output"></div>
+
+<script>
+const questionInput = document.getElementById('question');
+const runButton = document.getElementById('run');
+const output = document.getElementById('output');
+
+questionInput.addEventListener('keydown', e => { if (e.key === 'Enter') runQuery(); });
+
+async function runQuery() {
+  const question = questionInput.value.trim();
+  if (!question) return;
+  runButton.disabled = true;
+  output.innerHTML = '<p>查詢中…</p>';
+  try {
+    const response = await fetch('/api/text-to-sql', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question })
+    });
+    const data = await response.json();
+    if (!response.ok) {
+      output.innerHTML = '<p class="error">' + escapeHtml(data.error || '查詢失敗') + '</p>';
+      return;
+    }
+    output.innerHTML = '<h2>產生的 SQL</h2><pre>' + escapeHtml(data.generatedSql) + '</pre>'
+      + '<h2>結果（' + data.rows.length + ' 列）</h2>' + renderTable(data.rows);
+  } catch (err) {
+    output.innerHTML = '<p class="error">連線失敗：' + escapeHtml(err.message) + '</p>';
+  } finally {
+    runButton.disabled = false;
+  }
+}
+
+function renderTable(rows) {
+  if (!rows.length) return '<p>（無資料）</p>';
+  const columns = Object.keys(rows[0]);
+  let html = '<table><thead><tr>' + columns.map(c => '<th>' + escapeHtml(c) + '</th>').join('') + '</tr></thead><tbody>';
+  for (const row of rows) {
+    html += '<tr>' + columns.map(c => '<td>' + escapeHtml(row[c] ?? '') + '</td>').join('') + '</tr>';
+  }
+  return html + '</tbody></table>';
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, ch =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+using Microsoft.Extensions.Options;
+using TextToSql.Api;
+using TextToSql.Api.Schema;
+using TextToSql.Api.Services;
+using TextToSql.Api.Validation;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.Configure<LlmOptions>(builder.Configuration.GetSection(LlmOptions.SectionName));
+builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection(DatabaseOptions.SectionName));
+builder.Services.Configure<TextToSqlOptions>(builder.Configuration.GetSection(TextToSqlOptions.SectionName));
+
+// Schema 來源：Dynamic（information_schema 探索 + 快取）或 Static（寫死範例），由設定切換。
+// Java 版靠 @Qualifier 選 bean，這裡在註冊時決定，呼叫端只認 ISchemaProvider。
+builder.Services.AddSingleton<StaticSchemaProvider>();
+builder.Services.AddSingleton<DynamicSchemaProvider>();
+builder.Services.AddSingleton<ISchemaProvider>(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<TextToSqlOptions>>().Value;
+    if (options.SchemaProvider.Equals("Static", StringComparison.OrdinalIgnoreCase))
+    {
+        return sp.GetRequiredService<StaticSchemaProvider>();
+    }
+    return new CachedSchemaProvider(
+        sp.GetRequiredService<DynamicSchemaProvider>(),
+        TimeSpan.FromMinutes(options.SchemaCacheMinutes));
+});
+
+builder.Services.AddHttpClient<ILlmChatClient, OpenAiCompatibleChatClient>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(120);
+});
+builder.Services.AddSingleton<PromptBuilder>();
+builder.Services.AddSingleton(sp => new SqlValidator(
+    sp.GetRequiredService<ISchemaProvider>(),
+    sp.GetRequiredService<IOptions<TextToSqlOptions>>().Value.MaxLimit));
+builder.Services.AddSingleton<ISqlExecutor, SqlExecutionService>();
+builder.Services.AddSingleton<TextToSqlService>();
+
+var app = builder.Build();
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
+
+// 對應 Java 版 TextToSqlController 的 POST /api/text-to-sql
+app.MapPost("/api/text-to-sql", async (
+    TextToSqlRequest request,
+    TextToSqlService service,
+    ILogger<Program> logger,
+    CancellationToken cancellationToken) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Question))
+    {
+        return Results.BadRequest(new ErrorResponse("question 不可為空。"));
+    }
+
+    try
+    {
+        var response = await service.HandleAsync(request, cancellationToken);
+        return Results.Ok(response);
+    }
+    catch (SqlValidationException ex)
+    {
+        logger.LogWarning("SQL 驗證未通過: {Message}", ex.Message);
+        return Results.BadRequest(new ErrorResponse(ex.Message));
+    }
+    catch (Exception ex) when (ex is InvalidOperationException or Npgsql.NpgsqlException)
+    {
+        logger.LogError(ex, "Text-to-SQL 執行失敗");
+        return Results.Json(
+            new ErrorResponse($"執行失敗：{ex.Message}"),
+            statusCode: StatusCodes.Status502BadGateway);
+    }
+});
+
+app.Run();
+
+// 讓測試專案的 WebApplicationFactory<Program> 能存取進入點
+public partial class Program;
