@@ -12,4 +12,5 @@ public sealed record TextToSqlResponse(
     string GeneratedSql,
     IReadOnlyList<IReadOnlyDictionary<string, object?>> Rows);
 
+/// <summary>錯誤回應格式：{ "error": "..." }，前端 UI 直接顯示。</summary>
 public sealed record ErrorResponse(string Error);

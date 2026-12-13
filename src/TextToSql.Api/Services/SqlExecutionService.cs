@@ -3,8 +3,10 @@ using Npgsql;
 
 namespace TextToSql.Api.Services;
 
+/// <summary>SQL 執行器介面，抽出來是為了測試時能換 stub，不必真的連 DB。</summary>
 public interface ISqlExecutor
 {
+    /// <summary>執行已驗證的 SQL，回傳結果列（每列是欄位名 → 值的字典）。</summary>
     Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteAsync(
         string sql, CancellationToken cancellationToken = default);
 }
@@ -24,6 +26,10 @@ public sealed class SqlExecutionService(
     private readonly string _connectionString = databaseOptions.Value.ConnectionString;
     private readonly TextToSqlOptions _options = textToSqlOptions.Value;
 
+    /// <summary>
+    /// 在 READ ONLY 交易中執行查詢：就算 validator 被繞過，寫入也會被 DB 擋下。
+    /// 另外設 statement timeout 防慢查詢、MaxRows 截斷結果列數，最後 rollback 收尾。
+    /// </summary>
     public async Task<IReadOnlyList<IReadOnlyDictionary<string, object?>>> ExecuteAsync(
         string sql, CancellationToken cancellationToken = default)
     {

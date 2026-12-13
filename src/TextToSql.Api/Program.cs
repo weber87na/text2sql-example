@@ -6,6 +6,8 @@ using TextToSql.Api.Validation;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// 綁定 appsettings.json / 環境變數的 Llm、Database、TextToSql 三個設定區段
+
 builder.Services.Configure<LlmOptions>(builder.Configuration.GetSection(LlmOptions.SectionName));
 builder.Services.Configure<DatabaseOptions>(builder.Configuration.GetSection(DatabaseOptions.SectionName));
 builder.Services.Configure<TextToSqlOptions>(builder.Configuration.GetSection(TextToSqlOptions.SectionName));
@@ -26,6 +28,7 @@ builder.Services.AddSingleton<ISchemaProvider>(sp =>
         TimeSpan.FromMinutes(options.SchemaCacheMinutes));
 });
 
+// LLM 用 HttpClient 直打 OpenAI 相容 API（逾時 120 秒，模型生成可能比較慢）
 builder.Services.AddHttpClient<ILlmChatClient, OpenAiCompatibleChatClient>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(120);
@@ -39,6 +42,7 @@ builder.Services.AddSingleton<TextToSqlService>();
 
 var app = builder.Build();
 
+// wwwroot/index.html 當首頁，靜態檔案直接供應
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -59,11 +63,13 @@ app.MapPost("/api/text-to-sql", async (
         var response = await service.HandleAsync(request, cancellationToken);
         return Results.Ok(response);
     }
+    // 驗證沒過（例如模型產生 DELETE）：回 400，訊息直接給前端顯示
     catch (SqlValidationException ex)
     {
         logger.LogWarning("SQL 驗證未通過: {Message}", ex.Message);
         return Results.BadRequest(new ErrorResponse(ex.Message));
     }
+    // LLM 或 DB 出問題：回 502，代表上游服務失敗
     catch (Exception ex) when (ex is InvalidOperationException or Npgsql.NpgsqlException)
     {
         logger.LogError(ex, "Text-to-SQL 執行失敗");

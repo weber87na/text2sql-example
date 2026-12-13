@@ -19,6 +19,10 @@ public sealed class OpenAiCompatibleChatClient(
 {
     private readonly LlmOptions _options = options.Value;
 
+    /// <summary>
+    /// 組 chat completions 請求並取出 choices[0].message.content。
+    /// HTTP 非 2xx 時記錄回應內容並丟 InvalidOperationException，由 Program.cs 轉成 502。
+    /// </summary>
     public async Task<string> CompleteAsync(
         string systemPrompt, string userPrompt, CancellationToken cancellationToken = default)
     {

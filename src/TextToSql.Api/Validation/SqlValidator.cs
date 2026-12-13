@@ -35,6 +35,7 @@ public sealed class SqlValidationException(string message) : Exception(message);
 /// </summary>
 public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 100)
 {
+    // 禁止關鍵字：寫入、DDL、權限、連線操作等，出現在任何位置都擋（含 CTE 裡藏的 DELETE）
     private static readonly HashSet<string> ForbiddenKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
         "insert", "update", "delete", "merge", "replace", "upsert",
@@ -44,6 +45,7 @@ public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 
         "pg_sleep", "dblink",
     };
 
+    // 一般 SQL 關鍵字：欄位檢查時用來分辨「這是關鍵字、不是欄位名」
     private static readonly HashSet<string> Keywords = new(StringComparer.OrdinalIgnoreCase)
     {
         "select", "from", "where", "group", "by", "order", "having", "limit", "offset",
@@ -56,6 +58,7 @@ public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 
         "current_date", "current_timestamp", "now",
     };
 
+    /// <summary>先抓目前 schema，再做同步驗證。</summary>
     public async Task<ValidationResult> ValidateAsync(
         string sql, CancellationToken cancellationToken = default)
     {
@@ -63,6 +66,10 @@ public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 
         return Validate(sql, schema);
     }
 
+    /// <summary>
+    /// 驗證主流程：單一語句 → SELECT 開頭 → 禁止關鍵字 → 表 allowlist →
+    /// 欄位核對 → 強制 LIMIT。全部通過才回傳可執行的 SQL。
+    /// </summary>
     public ValidationResult Validate(string sql, SchemaSnapshot schema)
     {
         if (string.IsNullOrWhiteSpace(sql))
@@ -143,7 +150,7 @@ public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 
         return EnforceLimit(trimmedSql, tokens);
     }
 
-    /// <summary>對應 Java 版 validateOrThrow。</summary>
+    /// <summary>對應 Java 版 validateOrThrow：驗證不過就丟 SqlValidationException，通過回傳最終 SQL。</summary>
     public async Task<string> ValidateOrThrowAsync(
         string sql, CancellationToken cancellationToken = default)
     {
@@ -155,6 +162,11 @@ public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 
         return result.NormalizedSql!;
     }
 
+    /// <summary>
+    /// 強制 LIMIT：只看最外層（depth = 0）的 LIMIT，
+    /// 沒寫自動補上限、寫太大改成上限、LIMIT ALL 也改成上限。
+    /// 目的：避免模型一句 SELECT * 把整張表撈回來。
+    /// </summary>
     private ValidationResult EnforceLimit(string sql, List<Token> tokens)
     {
         var depth = 0;
@@ -190,9 +202,11 @@ public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 
         return ValidationResult.Success($"{sql} LIMIT {maxLimit}");
     }
 
+    /// <summary>把 SQL 中某個 token 的文字換掉（用來改寫 LIMIT 數值，不動其他部分）。</summary>
     private static string ReplaceToken(string sql, Token token, string replacement) =>
         sql[..token.Start] + replacement + sql[(token.Start + token.Length)..];
 
+    /// <summary>取出 WITH ... 定義的 CTE 名稱，表 allowlist 檢查時要放行這些名字。</summary>
     private static HashSet<string> ExtractCteNames(List<Token> tokens)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -313,6 +327,7 @@ public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 
         return (tables, aliasToTable, tableRefIndexes);
     }
 
+    /// <summary>讀取表名後面的可選別名（AS xxx 或直接接 xxx），回傳下一個要處理的 token 索引。</summary>
     private static int ReadAlias(
         List<Token> tokens, int index, string? tableName,
         Dictionary<string, string?> aliasToTable)
@@ -333,6 +348,10 @@ public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 
         return index;
     }
 
+    /// <summary>
+    /// 欄位檢查：alias.column 逐一核對所屬表；
+    /// SELECT 清單裡的未限定欄位核對所有參照表的欄位聯集。
+    /// </summary>
     private static ValidationResult ValidateColumns(
         List<Token> tokens,
         HashSet<string> tables,
@@ -443,6 +462,7 @@ public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 
         return ValidationResult.Success("");
     }
 
+    /// <summary>跳過一組括號（子查詢、函數參數），回傳右括號後一個 token 的索引。</summary>
     private static int SkipParenthesized(List<Token> tokens, int openIndex)
     {
         var depth = 0;
@@ -461,6 +481,7 @@ public sealed class SqlValidator(ISchemaProvider schemaProvider, int maxLimit = 
     }
 }
 
+/// <summary>token 分類：驗證時靠它分辨關鍵字、字串常值與識別字。</summary>
 internal enum TokenKind
 {
     Word,
@@ -470,6 +491,7 @@ internal enum TokenKind
     Symbol,
 }
 
+/// <summary>一個 token：種類、原文、以及在原 SQL 中的位置（改寫 LIMIT 時要用）。</summary>
 internal sealed record Token(TokenKind Kind, string Text, int Start, int Length);
 
 /// <summary>
@@ -479,6 +501,7 @@ internal sealed record Token(TokenKind Kind, string Text, int Start, int Length)
 /// </summary>
 internal static class SqlTokenizer
 {
+    /// <summary>把 SQL 切成 token 清單，並回報是否含註解（註解一律不允許，防繞過檢查）。</summary>
     public static (List<Token> Tokens, bool HasComment) Tokenize(string sql)
     {
         var tokens = new List<Token>();
@@ -572,6 +595,7 @@ internal static class SqlTokenizer
         return (tokens, hasComment);
     }
 
+    /// <summary>從 start 開始吃完一段引號內容（含 '' 跳脫），回傳結束位置的下一個索引。</summary>
     private static int ConsumeQuoted(string sql, int start, char quote)
     {
         var i = start + 1;

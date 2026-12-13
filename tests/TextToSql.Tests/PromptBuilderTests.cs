@@ -4,6 +4,7 @@ using Xunit;
 
 namespace TextToSql.Tests;
 
+/// <summary>驗證 PromptBuilder 組出的中文 prompt 包含 schema、關係、業務規則與問題。</summary>
 public class PromptBuilderTests
 {
     [Fact]
@@ -14,11 +15,11 @@ public class PromptBuilderTests
         var prompt = await builder.BuildAsync("薪水最高的是誰？");
 
         // schema 與欄位說明
-        Assert.Contains("Table: employees", prompt.System);
+        Assert.Contains("資料表：employees", prompt.System);
         Assert.Contains("salary", prompt.System);
-        Assert.Contains("ACTIVE and EXITED", prompt.System);
+        Assert.Contains("ACTIVE（在職）與 EXITED（已離職）", prompt.System);
         // 關係
-        Assert.Contains("employees.department_id references departments.id", prompt.System);
+        Assert.Contains("employees.department_id 參照 departments.id", prompt.System);
         // 業務規則
         Assert.Contains("status = 'ACTIVE'", prompt.System);
         // 指示與方言

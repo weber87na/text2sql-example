@@ -12,23 +12,23 @@ public sealed class StaticSchemaProvider : ISchemaProvider
         [
             new TableSchema(
                 "departments",
-                "Organizational departments within NexaCorp",
+                "NexaCorp 公司的組織部門",
                 [
-                    new ColumnSchema("id", "Unique identifier for the department"),
-                    new ColumnSchema("name", "Department name"),
-                    new ColumnSchema("location", "Primary physical location of the department"),
+                    new ColumnSchema("id", "部門的唯一識別碼"),
+                    new ColumnSchema("name", "部門名稱"),
+                    new ColumnSchema("location", "部門的主要辦公地點"),
                 ]),
             new TableSchema(
                 "employees",
-                "Employees working at NexaCorp",
+                "在 NexaCorp 工作的員工",
                 [
-                    new ColumnSchema("id", "Unique identifier for the employee"),
-                    new ColumnSchema("department_id", "Department the employee belongs to"),
-                    new ColumnSchema("first_name", "Employee first name"),
-                    new ColumnSchema("last_name", "Employee last name"),
-                    new ColumnSchema("role", "Job title or role of the employee"),
-                    new ColumnSchema("salary", "Annual salary of the employee"),
-                    new ColumnSchema("status", "Employment status. Valid values include ACTIVE and EXITED"),
+                    new ColumnSchema("id", "員工的唯一識別碼"),
+                    new ColumnSchema("department_id", "員工所屬的部門"),
+                    new ColumnSchema("first_name", "員工的名字"),
+                    new ColumnSchema("last_name", "員工的姓氏"),
+                    new ColumnSchema("role", "員工的職稱或角色"),
+                    new ColumnSchema("salary", "員工的年薪"),
+                    new ColumnSchema("status", "在職狀態。可能的值包括 ACTIVE（在職）與 EXITED（已離職）"),
                 ]),
         ],
         Relationships:
@@ -37,6 +37,7 @@ public sealed class StaticSchemaProvider : ISchemaProvider
         ],
         BusinessRules: BusinessRules.Default);
 
+    /// <summary>直接回傳寫死的 snapshot，不連資料庫。</summary>
     public Task<SchemaSnapshot> GetSchemaAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(Snapshot);
 }

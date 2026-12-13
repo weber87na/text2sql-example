@@ -15,16 +15,17 @@ public sealed class TextToSqlService(
     ISqlExecutor sqlExecutor,
     ILogger<TextToSqlService> logger)
 {
+    /// <summary>主流程：組 prompt → 問 LLM → 正規化 → 驗證（含強制 LIMIT）→ 執行 → 回傳。</summary>
     public async Task<TextToSqlResponse> HandleAsync(
         TextToSqlRequest request, CancellationToken cancellationToken = default)
     {
         var prompt = await promptBuilder.BuildAsync(request.Question, cancellationToken);
-        logger.LogInformation("Prompting text-to-sql request: {Question}", request.Question);
-        logger.LogDebug("System prompt:\n{SystemPrompt}", prompt.System);
+        logger.LogInformation("處理 text-to-sql 請求：{Question}", request.Question);
+        logger.LogDebug("System prompt：\n{SystemPrompt}", prompt.System);
 
         var rawSql = await llmClient.CompleteAsync(prompt.System, prompt.User, cancellationToken);
         var generatedSql = NormalizeSql(rawSql);
-        logger.LogInformation("Generated SQL: {Sql}", generatedSql);
+        logger.LogInformation("產生的 SQL：{Sql}", generatedSql);
 
         var validatedSql = await sqlValidator.ValidateOrThrowAsync(generatedSql, cancellationToken);
 
@@ -32,6 +33,7 @@ public sealed class TextToSqlService(
         return new TextToSqlResponse(validatedSql, rows);
     }
 
+    /// <summary>清掉 LLM 輸出的 code fence 並把空白壓成單一空格，讓 validator 好處理。</summary>
     internal static string NormalizeSql(string sql)
     {
         var text = sql.Trim();

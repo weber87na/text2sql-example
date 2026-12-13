@@ -12,6 +12,10 @@ public sealed class CachedSchemaProvider(ISchemaProvider inner, TimeSpan ttl) : 
     private SchemaSnapshot? _cached;
     private DateTimeOffset _expiresAt = DateTimeOffset.MinValue;
 
+    /// <summary>
+    /// 快取未過期就直接回傳；過期才進鎖重抓。
+    /// 鎖內再檢查一次（double-checked），避免多個請求同時重查 DB。
+    /// </summary>
     public async Task<SchemaSnapshot> GetSchemaAsync(CancellationToken cancellationToken = default)
     {
         if (_cached is not null && DateTimeOffset.UtcNow < _expiresAt)

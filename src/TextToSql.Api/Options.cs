@@ -17,13 +17,16 @@ public sealed class LlmOptions
     public double Temperature { get; set; } = 0;
 }
 
+/// <summary>資料庫連線設定。建議用唯讀帳號，見 README。</summary>
 public sealed class DatabaseOptions
 {
     public const string SectionName = "Database";
 
+    /// <summary>PostgreSQL 連線字串。不要寫死在檔案裡，用環境變數 Database__ConnectionString 注入。</summary>
     public string ConnectionString { get; set; } = "";
 }
 
+/// <summary>Text-to-SQL 行為設定：schema 來源、LIMIT 上限、逾時與列數上限。</summary>
 public sealed class TextToSqlOptions
 {
     public const string SectionName = "TextToSql";
@@ -37,6 +40,7 @@ public sealed class TextToSqlOptions
     /// <summary>Dynamic schema 快取分鐘數。Java 版在建構子抓一次、永不失效；這裡改成有 TTL。</summary>
     public int SchemaCacheMinutes { get; set; } = 10;
 
+    /// <summary>單次查詢逾時秒數（statement timeout），避免慢查詢拖垮資料庫。</summary>
     public int QueryTimeoutSeconds { get; set; } = 15;
 
     /// <summary>執行結果最多回傳幾列（第二道防線，LIMIT 之外再截一次）。</summary>

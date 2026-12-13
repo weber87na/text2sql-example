@@ -4,6 +4,10 @@ using Xunit;
 
 namespace TextToSql.Tests;
 
+/// <summary>
+/// SqlValidator 單元測試：用 StaticSchemaProvider 的兩張範例表，
+/// 驗證放行正常 SELECT、擋下寫入/多語句/未知表欄位、強制 LIMIT 等行為。
+/// </summary>
 public class SqlValidatorTests
 {
     private readonly SqlValidator _validator = new(new StaticSchemaProvider(), maxLimit: 100);

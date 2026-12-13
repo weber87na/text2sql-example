@@ -14,6 +14,7 @@ public sealed class DynamicSchemaProvider(IOptions<DatabaseOptions> options) : I
 {
     private readonly string _connectionString = options.Value.ConnectionString;
 
+    /// <summary>連上資料庫，一次把表、欄位、說明與外鍵關係探索完，組成 snapshot。</summary>
     public async Task<SchemaSnapshot> GetSchemaAsync(CancellationToken cancellationToken = default)
     {
         await using var connection = new NpgsqlConnection(_connectionString);
@@ -64,6 +65,7 @@ public sealed class DynamicSchemaProvider(IOptions<DatabaseOptions> options) : I
         return new SchemaSnapshot(tables, relationships, BusinessRules.Default);
     }
 
+    /// <summary>從 pg_description 讀每張表的 COMMENT 說明（objsubid = 0 代表表本身）。</summary>
     private static async Task<Dictionary<string, string?>> LoadTableDescriptionsAsync(
         NpgsqlConnection connection, CancellationToken cancellationToken)
     {
@@ -85,6 +87,7 @@ public sealed class DynamicSchemaProvider(IOptions<DatabaseOptions> options) : I
         return rows.ToDictionary(r => r.Table, r => r.Description);
     }
 
+    /// <summary>讀所有欄位（依定義順序），再把欄位 COMMENT 說明對應回去。</summary>
     private static async Task<Dictionary<string, List<ColumnSchema>>> LoadColumnsAsync(
         NpgsqlConnection connection, CancellationToken cancellationToken)
     {
@@ -126,6 +129,7 @@ public sealed class DynamicSchemaProvider(IOptions<DatabaseOptions> options) : I
                     .ToList());
     }
 
+    /// <summary>共用的查詢小工具：執行 SQL，把每一列用 map 函數轉成物件。</summary>
     private static async Task<List<T>> QueryAsync<T>(
         NpgsqlConnection connection,
         string sql,

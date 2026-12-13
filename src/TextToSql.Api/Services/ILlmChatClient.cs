@@ -8,6 +8,7 @@ namespace TextToSql.Api.Services;
 /// </summary>
 public interface ILlmChatClient
 {
+    /// <summary>送出 system / user 兩則訊息，回傳模型產生的文字（預期是一句 SQL）。</summary>
     Task<string> CompleteAsync(
         string systemPrompt, string userPrompt, CancellationToken cancellationToken = default);
 }

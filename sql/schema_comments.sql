@@ -1,31 +1,31 @@
 -- =======================
--- Table Descriptions
+-- 資料表說明（Dynamic 探索時會讀進 prompt）
 -- =======================
 
 COMMENT ON TABLE employees IS
-'Company employees including personal details, role, salary, and employment status';
+'公司員工，包含個人資料、職稱、薪資與在職狀態';
 
 COMMENT ON TABLE projects IS
-'Projects owned by departments with budget and lifecycle information';
+'各部門負責的專案，包含預算與生命週期資訊';
 
 COMMENT ON TABLE orders IS
-'Customer purchase orders including total amount and order status';
+'客戶採購訂單，包含總金額與訂單狀態';
 
 -- =======================
--- Column Descriptions
+-- 欄位說明
 -- =======================
 
 COMMENT ON COLUMN employees.status IS
-'Employment status of the employee. Possible values: ACTIVE, EXITED';
+'員工在職狀態。可能的值：ACTIVE（在職）、EXITED（已離職）';
 
 COMMENT ON COLUMN employees.salary IS
-'Monthly salary of the employee in local currency';
+'員工月薪（當地貨幣）';
 
 COMMENT ON COLUMN projects.budget IS
-'Total approved budget allocated for the project';
+'專案核准的總預算';
 
 COMMENT ON COLUMN orders.total_amount IS
-'Total monetary value of the order';
+'訂單總金額';
 
 COMMENT ON COLUMN invoices.status IS
-'Invoice payment status such as PAID, UNPAID, or OVERDUE';
+'發票付款狀態，例如 PAID（已付）、UNPAID（未付）或 OVERDUE（逾期）';
