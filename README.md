@@ -58,6 +58,8 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO text_to_sql_ro;
 | `Llm:BaseUrl` | `Llm__BaseUrl` | OpenAI 相容 API 位址 |
 | `Llm:ApiKey` | `Llm__ApiKey`（或 `OPENAI_API_KEY`） | Ollama 本機可留空 |
 | `Llm:Model` | `Llm__Model` | 模型名稱 |
+| `Llm:Temperature` | `Llm__Temperature` | 取樣溫度，越低越偏向機率較高的輸出 |
+| `Llm:ReasoningEffort` | `Llm__ReasoningEffort` | 選填。`gpt-6-sol` 搭配 `Temperature=0` 時設為 `none` |
 | `Database:ConnectionString` | `Database__ConnectionString` | Npgsql 連線字串 |
 | `TextToSql:SchemaProvider` | `TextToSql__SchemaProvider` | `Dynamic`（預設）或 `Static` |
 

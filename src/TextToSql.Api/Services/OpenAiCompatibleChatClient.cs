@@ -30,16 +30,20 @@ public sealed class OpenAiCompatibleChatClient(
             ? Environment.GetEnvironmentVariable("OPENAI_API_KEY")
             : _options.ApiKey;
 
-        var payload = new
+        var payload = new Dictionary<string, object>
         {
-            model = _options.Model,
-            temperature = _options.Temperature,
-            messages = new[]
+            ["model"] = _options.Model,
+            ["temperature"] = _options.Temperature,
+            ["messages"] = new[]
             {
                 new { role = "system", content = systemPrompt },
                 new { role = "user", content = userPrompt },
             },
         };
+        if (!string.IsNullOrWhiteSpace(_options.ReasoningEffort))
+        {
+            payload["reasoning_effort"] = _options.ReasoningEffort;
+        }
 
         using var request = new HttpRequestMessage(
             HttpMethod.Post,

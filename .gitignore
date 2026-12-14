@@ -1,4 +1,23 @@
+# Visual Studio
+.vs/
+*.user
+*.rsuser
+*.suo
+*.userosscache
+*.sln.docstates
+
+# .NET build and test output
 bin/
 obj/
-*.user
+artifacts/
+TestResults/
+*.trx
+*.coverage
+*.coveragexml
+*.binlog
+
+# Local configuration
 appsettings.Development.json
+.env
+.env.*
+!.env.example

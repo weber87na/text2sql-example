@@ -44,21 +44,22 @@ public sealed class SqlExecutionService(
             await setup.ExecuteNonQueryAsync(cancellationToken);
         }
 
-        await using var command = new NpgsqlCommand(sql, connection, transaction)
+        var rows = new List<IReadOnlyDictionary<string, object?>>();
+        await using (var command = new NpgsqlCommand(sql, connection, transaction)
         {
             CommandTimeout = _options.QueryTimeoutSeconds + 5,
-        };
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-
-        var rows = new List<IReadOnlyDictionary<string, object?>>();
-        while (rows.Count < _options.MaxRows && await reader.ReadAsync(cancellationToken))
+        })
         {
-            var row = new Dictionary<string, object?>();
-            for (var i = 0; i < reader.FieldCount; i++)
+            await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (rows.Count < _options.MaxRows && await reader.ReadAsync(cancellationToken))
             {
-                row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                var row = new Dictionary<string, object?>();
+                for (var i = 0; i < reader.FieldCount; i++)
+                {
+                    row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+                }
+                rows.Add(row);
             }
-            rows.Add(row);
         }
 
         await transaction.RollbackAsync(cancellationToken);

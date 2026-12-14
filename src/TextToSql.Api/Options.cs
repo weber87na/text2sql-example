@@ -13,8 +13,9 @@ public sealed class LlmOptions
 
     public string BaseUrl { get; set; } = "https://api.openai.com/v1";
     public string ApiKey { get; set; } = "";
-    public string Model { get; set; } = "gpt-4o-mini";
+    public string Model { get; set; } = "gpt-6-sol";
     public double Temperature { get; set; } = 0;
+    public string? ReasoningEffort { get; set; }
 }
 
 /// <summary>資料庫連線設定。建議用唯讀帳號，見 README。</summary>
